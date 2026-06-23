@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Toeter — French Horn Pitch Trainer</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <main id="app">
+      <header>
+        <h1>Toeter</h1>
+        <p class="tagline">French horn pitch &amp; clean-attack trainer · written pitch, horn in F</p>
+      </header>
+
+      <section id="stats">
+        <div id="lives" class="lives" title="Lives"></div>
+        <div id="streak-box" class="counter">
+          <div id="streak" class="value">0</div>
+          <div class="label">streak</div>
+        </div>
+        <div class="counter best">
+          <div id="best" class="value">0</div>
+          <div class="label">best</div>
+        </div>
+      </section>
+
+      <section id="stage">
+        <div id="notation" class="notation-card"></div>
+
+        <div class="needle">
+          <div class="needle-track">
+            <span class="tick" style="left: 0%"></span>
+            <span class="tick" style="left: 25%"></span>
+            <span class="tick center" style="left: 50%"></span>
+            <span class="tick" style="left: 75%"></span>
+            <span class="tick" style="left: 100%"></span>
+            <div id="needle-indicator" class="needle-indicator" style="left: 50%"></div>
+          </div>
+          <div class="needle-scale">
+            <span>-50¢</span><span>flat</span><span class="mid">0</span><span>sharp</span><span>+50¢</span>
+          </div>
+          <div id="cents-readout" class="cents-readout">+0¢ in tune</div>
+        </div>
+
+        <div id="status" class="status" data-type="idle">Press start to begin</div>
+      </section>
+
+      <footer>
+        <label class="sensitivity">
+          Mic sensitivity
+          <input id="sensitivity" type="range" min="0.005" max="0.08" step="0.005" value="0.02" />
+        </label>
+        <span class="hint">Press <kbd>d</kbd> for live audio debug</span>
+        <span id="debug" class="debug hidden"></span>
+      </footer>
+    </main>
+
+    <!-- Start gate: getUserMedia + AudioContext need a user gesture. -->
+    <div id="start-screen" class="overlay">
+      <div class="card">
+        <h2>Ready to practise?</h2>
+        <p>
+          A note appears in notation. Play it cleanly into your microphone. The app checks your
+          pitch and listens for kecks (catching a wrong partial on the attack).
+        </p>
+        <button id="start-btn" class="primary">Start practice</button>
+        <p id="start-error" class="error"></p>
+        <p class="fine">Allow microphone access when prompted. Nothing is recorded or uploaded.</p>
+      </div>
+    </div>
+
+    <!-- Inactivity prompt after 60 s of silence. -->
+    <div id="still-there" class="overlay hidden">
+      <div class="card">
+        <h2>Still there?</h2>
+        <p>We haven't heard anything for a minute. The session is paused.</p>
+        <button id="resume-btn" class="primary">Yes, continue</button>
+      </div>
+    </div>
+
+    <script type="module" src="src/main.js"></script>
+  </body>
+</html>

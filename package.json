@@ -1,0 +1,11 @@
+{
+  "name": "toeter",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Toeter — a browser-based French horn pitch & clean-attack trainer.",
+  "scripts": {
+    "start": "node scripts/serve.mjs",
+    "test": "node --test"
+  },
+  "license": "MIT"
+}
