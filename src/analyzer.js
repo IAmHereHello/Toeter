@@ -12,11 +12,13 @@ export const DEFAULTS = {
   releaseRms: 0.012, // lower bound (hysteresis) that counts as "stopped"
   clarityMin: 0.85, // pitchy clarity below this => unreliable pitch
   attackMs: 140, // window after onset in which a keck can be detected
+  minHoldMs: 220, // min sustained amplitude before the release path can score
   settleWindowMs: 160, // trailing window of stable pitch needed to "settle"
   settleSpreadCents: 35, // max spread of cents within the settle window
   keckCents: 50, // > halfway to the adjacent semitone
   correctCents: 50, // within this of target => the correct note
   maxAttemptMs: 2500, // give up waiting for a stable pitch after this long
+  maxCoherentSpread: 100, // ¢; abort if pitch is too chaotic to be an intentional note
 };
 
 export class AttemptAnalyzer {
@@ -61,25 +63,28 @@ export class AttemptAnalyzer {
       this.keck = true;
     }
 
-    // Resolve once the pitch has held steady for a full settle window.
-    const settled = this._trySettle(t);
-    if (settled) return this._finish(settled.cents);
+    // Score via the settle path only once the player has held for minHoldMs.
+    // Gating here (not just in the release path) stops a brief speech sound
+    // with stable pitch from being scored via settle before the note is held
+    // long enough to be intentional.
+    if (dt >= this.o.minHoldMs) {
+      const settled = this._trySettle(t);
+      if (settled) return this._finish(settled.cents);
+    }
 
-    // Timed out waiting for a stable pitch. If we never captured a usable
-    // pitch (e.g. loud but unpitched air), don't score it — abort and re-arm.
-    // Otherwise judge with the best estimate we have.
+    // Timed out waiting for a stable pitch. If pitch was incoherent (speech,
+    // noise) abort; otherwise judge with the best estimate we have.
     if (dt > this.o.maxAttemptMs) {
       const est = this._bestEstimate();
-      if (est == null) {
-        this.reset();
-        return null;
-      }
+      if (est == null) { this.reset(); return null; }
       return this._finish(est);
     }
 
-    // Player released before settling. If we captured a clear pitch, judge
-    // it; otherwise the note was too short — abort and re-arm silently.
-    if (rms < this.o.releaseRms && dt > this.o.attackMs) {
+    // Player released. If held for less than minHoldMs, abort immediately —
+    // don't linger waiting for timeout, which would eventually score the
+    // lingering frames as a wrong note.
+    if (rms < this.o.releaseRms) {
+      if (dt < this.o.minHoldMs) { this.reset(); return null; }
       const est = this._bestEstimate();
       if (est != null) return this._finish(est);
       this.reset();
@@ -102,8 +107,11 @@ export class AttemptAnalyzer {
   }
 
   _bestEstimate() {
-    if (this.frames.length === 0) return null;
+    if (this.frames.length < 3) return null;
     const tail = this.frames.slice(-6).map((f) => f.cents).sort((a, b) => a - b);
+    // Abort if pitch was chaotic — speech wanders far more than a horn note.
+    const spread = tail[tail.length - 1] - tail[0];
+    if (spread > this.o.maxCoherentSpread) return null;
     return median(tail);
   }
 

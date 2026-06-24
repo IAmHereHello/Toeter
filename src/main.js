@@ -16,6 +16,11 @@ import {
 
 const BEST_KEY = "toeter.bestStreak";
 const INACTIVITY_MS = 60_000;
+// How long amplitude must continuously stay below releaseRms before the next
+// attack is accepted. One frame (~16 ms) is not enough — natural breath
+// variation during a sustained note can dip that briefly, which would
+// accidentally re-arm the new analyzer against the still-sounding old pitch.
+const MIN_SILENCE_MS = 80;
 
 const ui = createUI();
 
@@ -29,7 +34,8 @@ let notation = null;
 let mic = null;
 let analyzer = null;
 let target = null; // { writtenMidi, soundingFreq }
-let armed = false; // require a silent gap before accepting the next attack
+let armed = false;     // true once a genuine silence gap has been observed
+let armStart = null;   // when the current below-threshold run began
 let lastLoudTime = 0;
 let paused = false;
 let onsetRms = DEFAULTS.onsetRms;
@@ -92,7 +98,8 @@ function nextNote() {
     onsetRms,
     releaseRms: onsetRms * 0.6,
   });
-  armed = false; // must hear a silent gap before this note's attack counts
+  armed = false;
+  armStart = null;
   notation.draw(writtenMidi);
   ui.setStatus("Play the note", "idle");
 }
@@ -124,11 +131,18 @@ function loop(now) {
     return;
   }
 
-  // Re-arm only after a genuine silent gap, so sustaining one note can't
-  // bleed into the next attempt.
+  // Re-arm only after a genuine silent gap. A single low-amplitude frame is
+  // not enough — breath variation during a sustained note can dip briefly
+  // below the threshold, which would otherwise arm the new analyzer while
+  // the old pitch is still sounding and score it as a wrong note.
   if (!armed) {
-    if (rms < onsetRms * 0.6) armed = true;
-    else return;
+    if (rms < onsetRms * 0.6) {
+      if (armStart === null) armStart = now;
+      if (now - armStart >= MIN_SILENCE_MS) armed = true;
+    } else {
+      armStart = null;
+    }
+    if (!armed) return;
   }
 
   // Live tuning feedback while a clear pitch is sounding.

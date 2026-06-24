@@ -68,6 +68,31 @@ test("loud but unpitched air is never scored as a mistake", () => {
   assert.notEqual(analyzer.state, "done");
 });
 
+test("brief sound released under minHoldMs is aborted, not scored", () => {
+  // Onset, stable wrong pitch, release at 150 ms < minHoldMs (220 ms).
+  // The release path must abort immediately, not linger until the 2500 ms
+  // timeout (which would eventually score the lingering frames as wrong).
+  const plan = (t) => {
+    if (t < 100) return { rms: 0, cents: null };
+    if (t < 250) return { rms: 0.05, cents: 300 }; // 150 ms, coherent but wrong
+    return { rms: 0, cents: null };
+  };
+  const { res, analyzer } = run(plan);
+  assert.equal(res, null);
+  assert.equal(analyzer.state, "idle"); // aborted and re-armed, not timed out
+});
+
+test("sustained but chaotic pitch is aborted, not scored as wrong", () => {
+  // Pitch alternates ±250 ¢ every frame — far beyond maxCoherentSpread (100 ¢).
+  const plan = (t) => {
+    if (t < 100) return { rms: 0, cents: null };
+    const cents = Math.floor((t - 100) / 16) % 2 === 0 ? 250 : -250;
+    return { rms: 0.05, cents };
+  };
+  const { res } = run(plan);
+  assert.equal(res, null); // chaotic pitch → abort, not a wrong note
+});
+
 test("sub-threshold breath never triggers an attempt", () => {
   const { res, analyzer } = run((t) => ({ rms: 0.005, cents: 0 }));
   assert.equal(res, null);
